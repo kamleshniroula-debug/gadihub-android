@@ -21,7 +21,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: Generate Android app
         shell: bash
@@ -55,11 +55,11 @@ jobs:
 
           cat > app/build.gradle <<'EOF'
           plugins {
-              id 'com.android.application' version '8.7.3'
+              id 'com.android.application' version '8.10.1'
           }
           android {
               namespace 'com.gadihubnepal.app'
-              compileSdk 35
+              compileSdk 36
               defaultConfig {
                   applicationId 'com.gadihubnepal.app'
                   minSdk 23
@@ -470,7 +470,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-35 build-tools;35.0.0'
+          packages: 'platforms;android-36 build-tools;35.0.0'
 
       - name: Verify Android SDK
         shell: bash
@@ -482,7 +482,7 @@ jobs:
             sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           fi
           test -x "$sdk_root/build-tools/35.0.0/apksigner"
-          test -f "$sdk_root/platforms/android-35/android.jar"
+          test -f "$sdk_root/platforms/android-36/android.jar"
           echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
 
