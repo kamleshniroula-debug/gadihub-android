@@ -550,28 +550,16 @@ jobs:
           umask 077
           export GH_KEYSTORE_PATH="$RUNNER_TEMP/gadihub-signing.jks"
           trap 'rm -f "$GH_KEYSTORE_PATH"' EXIT
-          if [[ -n "$SIGNING_KEY_BASE64$SIGNING_STORE_PASSWORD$SIGNING_KEY_ALIAS$SIGNING_KEY_PASSWORD" ]]; then
-            if [[ -z "$SIGNING_KEY_BASE64" || -z "$SIGNING_STORE_PASSWORD" || -z "$SIGNING_KEY_ALIAS" || -z "$SIGNING_KEY_PASSWORD" ]]; then
-              echo "::error::Configure all four GADIHUB signing secrets, or leave all four empty for a test APK."
-              exit 1
-            fi
-            printf '%s' "$SIGNING_KEY_BASE64" | base64 -d > "$GH_KEYSTORE_PATH"
-            export GH_KEYSTORE_PASSWORD="$SIGNING_STORE_PASSWORD"
-            export GH_KEY_ALIAS="$SIGNING_KEY_ALIAS"
-            export GH_KEY_PASSWORD="$SIGNING_KEY_PASSWORD"
-            SIGNING_MODE=production
-          else
-            # Every test run has a different certificate. Never use it for permanent distribution.
-            export GH_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
-            export GH_KEY_ALIAS=gadihubtest
-            export GH_KEY_PASSWORD="$GH_KEYSTORE_PASSWORD"
-            echo "::add-mask::$GH_KEYSTORE_PASSWORD"
-            keytool -genkeypair -keystore "$GH_KEYSTORE_PATH" -storetype JKS \
-              -storepass "$GH_KEYSTORE_PASSWORD" -keypass "$GH_KEY_PASSWORD" \
-              -alias "$GH_KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=GadiHub Nepal Test, O=GadiHub Nepal, C=NP" -noprompt
-            SIGNING_MODE=test
+          # Production-only: never generate a random fallback key for published APKs.
+          if [[ -z "$SIGNING_KEY_BASE64" || -z "$SIGNING_STORE_PASSWORD" || -z "$SIGNING_KEY_ALIAS" || -z "$SIGNING_KEY_PASSWORD" ]]; then
+            echo "::error::All four permanent GADIHUB signing secrets are required. No test APK will be built."
+            exit 1
           fi
+          printf '%s' "$SIGNING_KEY_BASE64" | base64 -d > "$GH_KEYSTORE_PATH"
+          export GH_KEYSTORE_PASSWORD="$SIGNING_STORE_PASSWORD"
+          export GH_KEY_ALIAS="$SIGNING_KEY_ALIAS"
+          export GH_KEY_PASSWORD="$SIGNING_KEY_PASSWORD"
+          SIGNING_MODE=production
           export SIGNING_MODE
           cd gadihub-app
           gradle --no-daemon :app:assembleRelease
@@ -587,7 +575,12 @@ jobs:
           match=re.search(r"certificate SHA-256 digest:\s*([0-9a-fA-F]{64})",cert)
           if not match:
               raise SystemExit("APK signature fingerprint not found")
-          fp=":".join(match.group(1)[i:i+2].upper() for i in range(0,64,2))
+          # This is the public SHA-256 certificate fingerprint already verified on the live site.
+          expected="c813db8f4caae37d4d449d6b1fec97b24a2f3ee961ac3881b2fe02d861250fa1"
+          actual=match.group(1).lower()
+          if actual != expected:
+              raise SystemExit("Unexpected signing certificate. Refusing to publish an APK that would break updates or TWA verification.")
+          fp=":".join(actual[i:i+2].upper() for i in range(0,64,2))
           (out/"assetlinks.json").write_text(json.dumps([{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.gadihubnepal.app","sha256_cert_fingerprints":[fp]}}],indent=2)+"\n")
           mode=os.environ["SIGNING_MODE"]
           version=int(os.environ["GITHUB_RUN_NUMBER"])
@@ -616,13 +609,8 @@ jobs:
               "The app opens the existing website; no database or PHP files are bundled.",
               "The website Install button must separately link to the hosted APK.",
           ]
-          if mode=="test":
-              lines += ["", "TEST ONLY: the key was generated for this run and is not retained.",
-                         "A future test APK has a different signature; Android requires uninstalling the old one.",
-                         "For public distribution use a durable private keystore and the four GADIHUB GitHub Actions secrets.",
-                         "Never commit the keystore or its passwords to GitHub."]
-          else:
-              lines += ["", "Use the identical production signing key for all future releases."]
+          lines += ["", "Use the identical production signing key for all future releases.",
+                     "The production fingerprint is pinned in this workflow. Never commit the keystore or its passwords."]
           (out/"INSTALL-README.txt").write_text("\n".join(lines)+"\n")
           PYTHON
 
