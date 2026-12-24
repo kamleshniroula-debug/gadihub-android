@@ -109,7 +109,7 @@ jobs:
                       android:exported="true"
                       android:label="@string/app_name">
                       <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL"
-                          android:value="https://gadihubnepal.com/?ghnotify=1" />
+                          android:value="https://gadihubnepal.com/?ghnotify=1&amp;ghappver=GH_APP_VERSION_CODE" />
                       <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
                           android:resource="@color/brand_color" />
                       <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR"
@@ -142,6 +142,8 @@ jobs:
               </application>
           </manifest>
           EOF
+
+          sed -i "s/GH_APP_VERSION_CODE/${GITHUB_RUN_NUMBER}/g" app/src/main/AndroidManifest.xml
 
           cat > app/src/main/java/com/gadihubnepal/app/NotificationSettingsActivity.java <<'EOF'
           package com.gadihubnepal.app;
@@ -588,11 +590,22 @@ jobs:
           fp=":".join(match.group(1)[i:i+2].upper() for i in range(0,64,2))
           (out/"assetlinks.json").write_text(json.dumps([{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.gadihubnepal.app","sha256_cert_fingerprints":[fp]}}],indent=2)+"\n")
           mode=os.environ["SIGNING_MODE"]
+          version=int(os.environ["GITHUB_RUN_NUMBER"])
+          (out/"app-version.json").write_text(json.dumps({
+              "enabled": mode=="production",
+              "signing_mode": mode,
+              "version_code": version,
+              "version_name": "1.0."+str(version),
+              "apk_path": "/GadiHub.apk"
+          },indent=2)+"\n")
+
           lines=[
               "GadiHub Nepal APK — "+mode.upper()+" SIGNING",
               "",
               "1. Extract GadiHub.apk and install on Android (approve the Android installer).",
               "2. Host GadiHub.apk at https://gadihubnepal.com/GadiHub.apk.",
+              "   After verifying the APK and identical production signing key, upload app-version.json to public_html LAST.",
+              "   Test-mode metadata disables update notices; do not advertise test APKs to customers.",
               "3. Publish assetlinks.json at https://gadihubnepal.com/.well-known/assetlinks.json.",
               "   It must return HTTP 200 with application/json and no redirect or login.",
               "   If an existing assetlinks.json is in use, safely merge this entry rather than delete existing entries.",
