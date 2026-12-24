@@ -1,4 +1,4 @@
-name: Build GadiHub Nepal APK
+name: Build GadiHub Nepal APK and AAB
 
 on:
   push:
@@ -63,7 +63,7 @@ jobs:
               defaultConfig {
                   applicationId 'com.gadihubnepal.app'
                   minSdk 23
-                  targetSdk 35
+                  targetSdk 36
                   versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
                   versionName = '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '1')
               }
@@ -538,7 +538,7 @@ jobs:
           echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
 
-      - name: Build signed Android APK
+      - name: Build signed Android APK and AAB
         shell: bash
         env:
           SIGNING_KEY_BASE64: ${{ secrets.GADIHUB_KEYSTORE_BASE64 }}
@@ -552,7 +552,7 @@ jobs:
           trap 'rm -f "$GH_KEYSTORE_PATH"' EXIT
           # Production-only: never generate a random fallback key for published APKs.
           if [[ -z "$SIGNING_KEY_BASE64" || -z "$SIGNING_STORE_PASSWORD" || -z "$SIGNING_KEY_ALIAS" || -z "$SIGNING_KEY_PASSWORD" ]]; then
-            echo "::error::All four permanent GADIHUB signing secrets are required. No test APK will be built."
+            echo "::error::All four permanent GADIHUB signing secrets are required. No test APK or AAB will be built."
             exit 1
           fi
           printf '%s' "$SIGNING_KEY_BASE64" | base64 -d > "$GH_KEYSTORE_PATH"
@@ -562,10 +562,15 @@ jobs:
           SIGNING_MODE=production
           export SIGNING_MODE
           cd gadihub-app
-          gradle --no-daemon :app:assembleRelease
+          gradle --no-daemon :app:assembleRelease :app:bundleRelease
           cd ..
           mkdir -p output
           cp gadihub-app/app/build/outputs/apk/release/app-release.apk output/GadiHub.apk
+          mkdir -p play-store
+          cp gadihub-app/app/build/outputs/bundle/release/app-release.aab play-store/GadiHub.aab
+          LC_ALL=C jarsigner -verify play-store/GadiHub.aab > play-store/aab-verification.txt
+          grep -Fq 'jar verified.' play-store/aab-verification.txt
+          LC_ALL=C keytool -printcert -jarfile play-store/GadiHub.aab > play-store/aab-certificate.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs output/GadiHub.apk > output/apk-certificate.txt
           python3 - <<'PYTHON'
           import json, os, re
@@ -580,6 +585,10 @@ jobs:
           actual=match.group(1).lower()
           if actual != expected:
               raise SystemExit("Unexpected signing certificate. Refusing to publish an APK that would break updates or TWA verification.")
+          bundle_cert=Path('play-store/aab-certificate.txt').read_text()
+          bundle_match=re.search(r'SHA256:\s*([0-9a-fA-F:]+)',bundle_cert)
+          if not bundle_match or bundle_match.group(1).replace(':','').lower() != expected:
+              raise SystemExit('AAB signing certificate does not match permanent signing key')
           fp=":".join(actual[i:i+2].upper() for i in range(0,64,2))
           (out/"assetlinks.json").write_text(json.dumps([{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.gadihubnepal.app","sha256_cert_fingerprints":[fp]}}],indent=2)+"\n")
           mode=os.environ["SIGNING_MODE"]
@@ -622,3 +631,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload signed Play Store AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: GadiHub-Play-Store-AAB
+          path: play-store/
+          if-no-files-found: error
+          retention-days: 14
