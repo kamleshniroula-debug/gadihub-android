@@ -1,0 +1,90 @@
+name: One-time Google Play signing migration
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/play-key-transfer.yml'
+permissions: {}
+jobs:
+  encrypt:
+    if: github.actor == 'kamleshniroula-debug' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Prepare and verify Google PEPK
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -m 700 "$RUNNER_TEMP/play-migration"
+          cd "$RUNNER_TEMP/play-migration"
+          curl --fail --silent --show-error --location --proto '=https' 'https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar' -o pepk.jar
+          echo 'aaccc0774b240aa5304bdad2a49865e92f229ca73209ecb6eaafe75dc858e24e  pepk.jar' | sha256sum -c -
+          cat > google.pem <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAuNYJHSjefRy0RoIHgn1G
+          F5Zy6I99sDZKc1Nwz5kvmXjSbZLnQSzeFUVBqL4iN1kHYWKVXAYQacPPXd1cOr+b
+          vNoJs7L0PJS8sY1qrYdSF1WD5SltNw8IFXRohTz6OxSCPvqRuNXJuwhIiK2awP6U
+          GjITuKCyuNzofgaq8yHVuqm1GfV21AlU4aSVeyKhgIF6aNXz2l6Cbf5+tcBRXbwV
+          tKXmRwqqyZqCj1dZV0MRdhF5+3CsEFzDnT2XF+6LyO4NCo7tR4ReYC60jmFV+vLy
+          jAHr4+BtzbZwaS/x0DhiZpGWiSUiqJuqVC5xvX2T0/6HjsAF1E0oErzjNHd6lK9M
+          tPjEXFAERaDb2hPdC7W/4liRxX9XcBLTNMOqyAAMmn2dByARsYe6ZoXFr2s9LMOs
+          JX/2lpn7CJYgZqlu6n85m9xP8nJBl5GVEqm/6Ak/5QcohCduZDDQuZWWKm64haN/
+          09NcYOB6YatM475pJJNLhzREDtX1JJtQVyd3VC4l2p+fAgMBAAE=
+          -----END PUBLIC KEY-----
+          PEM
+          echo '3ee5daad9a50d2b6852d6bf4d226ef0c91ab0306eb31050839bae11d507c357f  google.pem' | sha256sum -c -
+          cat > transport.pem <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEJzCCAo+gAwIBAgIUGHad79MrLSKpXShG3e/tqSlaRQUwDQYJKoZIhvcNAQEL
+          BQAwIzEhMB8GA1UEAwwYR2FkaUh1Yi1Qcml2YXRlLVRyYW5zZmVyMB4XDTI2MTIy
+          NTAxNDgyMFoXDTI2MTIyNzAxNDgyMFowIzEhMB8GA1UEAwwYR2FkaUh1Yi1Qcml2
+          YXRlLVRyYW5zZmVyMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAs/gU
+          rwTW66jGb6aHKXRJnPwL1UZNIEFJq4mC2YSDaM05vxmhrNnHd8pqtpUC6tBn9yem
+          SUVkKwk0tH6xopxU5aXqA3Syb9cowAHurFmiWqnbWROuAShYR04yp4+Qoke02fxK
+          wOotzZ3tqKMPj3vjM8U5YjVAGT80s2jRQw9uv3wFeZWImaxyO/7jZPL3z4NxiQjx
+          y1kpI8NLSlxDN289feX6qBLnBidwkkMj7TulFXCzyk5A4u9atdzQk7Uf6nhAiMFt
+          6sr9a0LU9uBGR2PemonqLpSA+wpiYww+/YQT7Uh9S1SOyvtekLOpnMK7p5XmKth7
+          OteNUjTQMsD8b3U98yUojsyWIC4qdWAUivYlDpJzCbmKF0vj0GlnjuH/ZiVJESzD
+          YWo69KDE28krFH0/XqXS0l/KEN/ulwfIP8MqpQnGS+hNOoirVGgbJQtLt0XDCA4H
+          KJtVaSTcIbidW9SWu68UivankhbcFmsqKA8N9aUruJ8UqGx5PUfQpbg+/CIzAgMB
+          AAGjUzBRMB0GA1UdDgQWBBS76Eu7oTugZ6U1rbMJAyC8CA1ewDAfBgNVHSMEGDAW
+          gBS76Eu7oTugZ6U1rbMJAyC8CA1ewDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3
+          DQEBCwUAA4IBgQBhUZzLetfdE7lgbHehEdvBtyQ1iloKcOsgevaOymNaKsTDpgIX
+          F4uWxJyZJ2TN9O3PJeAqonBInmSSxkeEvQk8V0Gg5w9MI5c6rqRbpD8eNjK123YW
+          Bug9dURkJC5nJRtPT1YquA8YT+5CHi+yeSMm+rMoBGxFaIyeI73Q0+TJlvQZm2l2
+          TGSyH7XeBqtK5/tpWHG5+bo9Nw2RMIXmV5Ov7rfuttuyf4N3SZUq+JH7OkVnRVWh
+          gFGslNspduscX0iOCX11P6cH2AEyYPFYzJ7c3cwyEA1xA7VPfue5xpwGNfEcHY6X
+          xZYMJ6vBza9//zFC6cDzP+Gs/UcMBn53ZdDWrs1+YFz9zKfK6wMvXOGc6Xyg+J+b
+          ZtWnIGjlXtfD+SMx85JTrrWtK06mx7wzbuUsKZ/SH2WIFqZY4+Spu0SMlao818N/
+          RAl6HauEzqmK5lReHS+9OvR1xPWbTjx4IhqULsbSlv/eU1kNUN0uGDtB0hPfjyei
+          ewYqSl6oM4wfm1Q=
+          -----END CERTIFICATE-----
+          PEM
+          openssl x509 -in transport.pem -outform DER | sha256sum | grep -Fq 'b82281022d7c2b75fc6b7ea07712b950403016ac1cc41fa7b26ceba38e3f8149'
+      - name: Encrypt existing key for Google and protect transport
+        shell: bash
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.GADIHUB_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.GADIHUB_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.GADIHUB_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.GADIHUB_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/play-migration"
+          trap 'rm -f signing.jks encrypted_key.zip cert.der' EXIT
+          printf '%s' "$SIGNING_KEY_BASE64" | base64 -d > signing.jks
+          keytool -exportcert -keystore signing.jks -alias "$SIGNING_KEY_ALIAS" -storepass:env SIGNING_STORE_PASSWORD -file cert.der
+          echo 'c813db8f4caae37d4d449d6b1fec97b24a2f3ee961ac3881b2fe02d861250fa1  cert.der' | sha256sum -c -
+          java -jar pepk.jar --keystore=signing.jks --alias="$SIGNING_KEY_ALIAS" --output=encrypted_key.zip --include-cert --rsa-aes-encryption --encryption-key-path=google.pem --keystore-pass="$SIGNING_STORE_PASSWORD" --key-pass="$SIGNING_KEY_PASSWORD" >/dev/null 2>&1
+          unzip -p encrypted_key.zip certificate.pem | openssl x509 -outform DER | sha256sum | grep -Fq 'c813db8f4caae37d4d449d6b1fec97b24a2f3ee961ac3881b2fe02d861250fa1'
+          openssl cms -encrypt -binary -aes-256-gcm -in encrypted_key.zip -outform DER -out "$RUNNER_TEMP/gadihub-transfer.cms" transport.pem
+          echo 'Certificate verified; encrypted transport ready.'
+      - name: Upload doubly encrypted transfer only
+        uses: actions/upload-artifact@v4
+        with:
+          name: GadiHub-Protected-Play-Transfer
+          path: ${{ runner.temp }}/gadihub-transfer.cms
+          retention-days: 1
+          if-no-files-found: error
