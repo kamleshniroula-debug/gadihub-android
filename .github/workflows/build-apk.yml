@@ -62,7 +62,7 @@ jobs:
               compileSdk 36
               defaultConfig {
                   applicationId 'com.gadihubnepal.app'
-                  minSdk 23
+                  minSdk 24
                   targetSdk 36
                   versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
                   versionName = '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '1')
